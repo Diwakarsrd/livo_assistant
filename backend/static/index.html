@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pronunciation Check — Livo AI</title>
+<style>
+  :root {
+    --bg: #0b0d12;
+    --card: #12151c;
+    --border: #232733;
+    --text: #e8eaf0;
+    --muted: #8b909e;
+    --accent: #6d8cff;
+    --good: #38c172;
+    --warn: #f2c94c;
+    --bad: #eb5757;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(1200px 600px at 50% -10%, #1a1f2c, var(--bg));
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 32px 16px 80px;
+  }
+  .wrap { width: 100%; max-width: 640px; }
+  h1 { font-size: 1.5rem; margin-bottom: 4px; }
+  .sub { color: var(--muted); margin-bottom: 28px; font-size: 0.95rem; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 20px;
+  }
+  .card h2 { font-size: 1.05rem; margin: 0 0 14px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  button {
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: 10px;
+    padding: 11px 18px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity .15s;
+  }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  button.secondary { background: #232733; }
+  button.danger { background: var(--bad); }
+  input[type=file] {
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+  .timer { font-variant-numeric: tabular-nums; font-size: 0.95rem; color: var(--muted); }
+  .hint { font-size: 0.85rem; color: var(--muted); margin-top: 10px; line-height: 1.5; }
+  .consent { display: flex; gap: 10px; align-items: flex-start; font-size: 0.85rem; color: var(--muted); margin-top: 16px; }
+  .consent input { margin-top: 3px; }
+  .status { font-size: 0.9rem; margin-top: 12px; }
+  .status.error { color: var(--bad); }
+  .status.ok { color: var(--good); }
+  .score-ring {
+    width: 96px; height: 96px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.7rem; font-weight: 700;
+    border: 6px solid var(--border);
+    flex-shrink: 0;
+  }
+  .score-row { display: flex; gap: 20px; align-items: center; }
+  .transcript { line-height: 2.1; font-size: 1.05rem; margin-top: 16px; }
+  .w { padding: 2px 4px; border-radius: 5px; cursor: default; }
+  .w.ok { }
+  .w.unclear { background: rgba(242,201,76,0.18); border-bottom: 2px dotted var(--warn); }
+  .w.mispronounced { background: rgba(235,87,87,0.18); border-bottom: 2px solid var(--bad); }
+  .legend { display: flex; gap: 16px; margin-top: 14px; font-size: 0.82rem; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .tooltip-list { margin-top: 18px; }
+  .tooltip-item { font-size: 0.88rem; padding: 8px 0; border-top: 1px solid var(--border); }
+  .tooltip-item b { color: var(--text); }
+  .tooltip-item .note { color: var(--muted); }
+  .summary { margin-top: 18px; font-size: 0.95rem; line-height: 1.6; background: #0e1015; border-radius: 10px; padding: 14px 16px; }
+  .footer-note { font-size: 0.78rem; color: var(--muted); text-align: center; margin-top: 30px; line-height: 1.6; }
+  audio { width: 100%; margin-top: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Pronunciation Check</h1>
+  <div class="sub">Record or upload 30–45 seconds of English speech to get a pronunciation score and word-level feedback.</div>
+
+  <div class="card">
+    <h2>1. Provide a recording</h2>
+    <div class="row">
+      <button id="recordBtn">● Start recording</button>
+      <span class="timer" id="timer" style="display:none">0.0s</span>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <span style="color:var(--muted); font-size:0.85rem;">— or —</span>
+      <input type="file" id="fileInput" accept="audio/*" />
+    </div>
+    <audio id="preview" controls style="display:none"></audio>
+    <div class="hint">Recording must be 30–45 seconds of clear English speech. Recording auto-stops at 45s. Audio is processed in memory and deleted immediately after scoring — see the note below.</div>
+
+    <div class="consent">
+      <input type="checkbox" id="consentBox" />
+      <label for="consentBox">I consent to my audio being uploaded and processed to generate a pronunciation score. I understand it is not stored after processing (see footer for details).</label>
+    </div>
+
+    <div class="row" style="margin-top:16px">
+      <button id="submitBtn" disabled>Analyze pronunciation</button>
+    </div>
+    <div id="status" class="status"></div>
+  </div>
+
+  <div class="card" id="resultsCard" style="display:none">
+    <h2>2. Results</h2>
+    <div class="score-row">
+      <div class="score-ring" id="scoreRing">--</div>
+      <div>
+        <div style="font-weight:600; margin-bottom:4px;">Overall pronunciation score</div>
+        <div style="color:var(--muted); font-size:0.85rem;" id="durationLabel"></div>
+      </div>
+    </div>
+
+    <div class="transcript" id="transcript"></div>
+    <div class="legend">
+      <span><span class="dot" style="background:var(--good)"></span> clear</span>
+      <span><span class="dot" style="background:var(--warn)"></span> unclear</span>
+      <span><span class="dot" style="background:var(--bad)"></span> likely mispronounced</span>
+    </div>
+
+    <div class="summary" id="summary"></div>
+    <div class="tooltip-list" id="flaggedList"></div>
+  </div>
+
+  <div class="footer-note">
+    Audio you upload is sent directly to the analysis server for processing only, held in memory/temp storage for the duration of the request, and deleted immediately afterward. No audio or transcript is stored in a database or used for training. See the architecture doc for the full DPDP data-handling policy.
+  </div>
+</div>
+
+<script>
+// ---- CONFIGURE THIS: point at your deployed backend URL ----
+const API_BASE = window.LIVO_API_BASE || "";
+
+const MIN_SEC = 30, MAX_SEC = 45;
+
+let mediaRecorder, chunks = [], startTime, timerInterval, recordedBlob = null;
+const recordBtn = document.getElementById('recordBtn');
+const timerEl = document.getElementById('timer');
+const fileInput = document.getElementById('fileInput');
+const preview = document.getElementById('preview');
+const submitBtn = document.getElementById('submitBtn');
+const consentBox = document.getElementById('consentBox');
+const statusEl = document.getElementById('status');
+
+function setStatus(msg, type) {
+  statusEl.textContent = msg;
+  statusEl.className = 'status' + (type ? ' ' + type : '');
+}
+
+function refreshSubmitEnabled() {
+  submitBtn.disabled = !(recordedBlob && consentBox.checked);
+}
+consentBox.addEventListener('change', refreshSubmitEnabled);
+
+recordBtn.addEventListener('click', async () => {
+  if (mediaRecorder && mediaRecorder.state === 'recording') {
+    mediaRecorder.stop();
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    chunks = [];
+    mediaRecorder = new MediaRecorder(stream);
+    mediaRecorder.ondataavailable = e => chunks.push(e.data);
+    mediaRecorder.onstop = () => {
+      clearInterval(timerInterval);
+      timerEl.style.display = 'none';
+      recordBtn.textContent = '● Start recording';
+      stream.getTracks().forEach(t => t.stop());
+      const elapsed = (Date.now() - startTime) / 1000;
+      if (elapsed < MIN_SEC) {
+        setStatus(`Recording was only ${elapsed.toFixed(1)}s. Please record 30–45 seconds.`, 'error');
+        recordedBlob = null;
+        refreshSubmitEnabled();
+        return;
+      }
+      recordedBlob = new Blob(chunks, { type: 'audio/webm' });
+      preview.src = URL.createObjectURL(recordedBlob);
+      preview.style.display = 'block';
+      fileInput.value = '';
+      setStatus(`Captured ${elapsed.toFixed(1)}s of audio. Ready to analyze.`, 'ok');
+      refreshSubmitEnabled();
+    };
+    mediaRecorder.start();
+    startTime = Date.now();
+    recordBtn.textContent = '■ Stop recording';
+    timerEl.style.display = 'inline';
+    timerInterval = setInterval(() => {
+      const elapsed = (Date.now() - startTime) / 1000;
+      timerEl.textContent = elapsed.toFixed(1) + 's';
+      if (elapsed >= MAX_SEC) mediaRecorder.stop();
+    }, 100);
+  } catch (err) {
+    setStatus('Microphone access denied or unavailable: ' + err.message, 'error');
+  }
+});
+
+fileInput.addEventListener('change', () => {
+  const f = fileInput.files[0];
+  if (!f) return;
+  recordedBlob = f;
+  preview.src = URL.createObjectURL(f);
+  preview.style.display = 'block';
+  setStatus(`File "${f.name}" selected. Duration will be validated on submit (must be 30–45s).`, '');
+  refreshSubmitEnabled();
+});
+
+submitBtn.addEventListener('click', async () => {
+  if (!recordedBlob) return;
+  submitBtn.disabled = true;
+  setStatus('Uploading and analyzing… this can take 10–30 seconds.', '');
+  document.getElementById('resultsCard').style.display = 'none';
+
+  const form = new FormData();
+  const filename = recordedBlob.name || 'recording.webm';
+  form.append('file', recordedBlob, filename);
+
+  try {
+    const res = await fetch(`${API_BASE}/analyze`, { method: 'POST', body: form });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Analysis failed.');
+    renderResults(data);
+    setStatus('Done.', 'ok');
+  } catch (err) {
+    setStatus('Error: ' + err.message, 'error');
+  } finally {
+    refreshSubmitEnabled();
+  }
+});
+
+function scoreColor(score) {
+  if (score >= 80) return 'var(--good)';
+  if (score >= 60) return 'var(--warn)';
+  return 'var(--bad)';
+}
+
+function renderResults(data) {
+  const card = document.getElementById('resultsCard');
+  card.style.display = 'block';
+
+  const ring = document.getElementById('scoreRing');
+  ring.textContent = data.overall_score;
+  ring.style.borderColor = scoreColor(data.overall_score);
+  ring.style.color = scoreColor(data.overall_score);
+
+  document.getElementById('durationLabel').textContent =
+    `${data.duration_sec}s analyzed · ${data.llm_used ? 'AI-reviewed feedback' : 'automated scoring'}`;
+
+  const transcriptEl = document.getElementById('transcript');
+  transcriptEl.innerHTML = '';
+  data.words.forEach(w => {
+    const span = document.createElement('span');
+    span.className = 'w ' + w.flag;
+    span.textContent = w.word + ' ';
+    span.title = `${w.confidence}/100 confidence`;
+    transcriptEl.appendChild(span);
+  });
+
+  document.getElementById('summary').textContent = data.summary;
+
+  const flagged = data.words.filter(w => w.flag !== 'ok');
+  const list = document.getElementById('flaggedList');
+  list.innerHTML = '';
+  flagged.forEach(w => {
+    const div = document.createElement('div');
+    div.className = 'tooltip-item';
+    div.innerHTML = `<b>${w.word}</b> — ${w.flag} (${w.confidence}/100)` +
+      (w.note ? `<div class="note">${w.note}</div>` : '');
+    list.appendChild(div);
+  });
+}
+</script>
+</body>
+</html>

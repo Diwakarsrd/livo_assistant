@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: livo-pronunciation-check
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: free
+    envVars:
+      - key: WHISPER_MODEL_SIZE
+        value: base.en
+      - key: WHISPER_DEVICE
+        value: cpu
+      - key: WHISPER_COMPUTE_TYPE
+        value: int8
+      - key: ALLOWED_ORIGINS
+        value: "*"
+      - key: ANTHROPIC_API_KEY
+        sync: false
+    healthCheckPath: /health
